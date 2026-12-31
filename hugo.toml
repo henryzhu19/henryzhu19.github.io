@@ -1,0 +1,114 @@
+baseURL = "https://henryzhu19.github.io/"
+locale = "zh-CN"
+defaultContentLanguage = "zh"
+title = "Henry 的技术笔记"
+theme = "PaperMod"
+
+enableRobotsTXT = true
+hasCJKLanguage = true
+titleCaseStyle = "none"
+enableEmoji = false
+buildDrafts = false
+buildFuture = false
+buildExpired = false
+
+[pagination]
+  pagerSize = 20
+
+[taxonomies]
+  category = "categories"
+  tag = "tags"
+  series = "series"
+
+[outputs]
+  home = ["HTML", "RSS", "JSON"]
+  section = ["HTML", "RSS"]
+
+[sitemap]
+  changeFreq = "weekly"
+  priority = 0.5
+
+[markup]
+  [markup.goldmark.parser]
+    autoHeadingIDType = "github"
+  [markup.goldmark.renderer]
+    unsafe = true
+  [markup.highlight]
+    noClasses = false
+    guessSyntax = true
+    lineNos = false
+  [markup.tableOfContents]
+    startLevel = 2
+    endLevel = 4
+    ordered = false
+
+[params]
+  env = "production"
+  description = "源码级技术学习笔记：MySQL / InnoDB、Kafka、Netty、Redis、JVM、Spring、Flink CDC、SeaTunnel、OpenLogReplicator 等。"
+  author = "Henry"
+  defaultTheme = "auto"
+  disableThemeToggle = false
+  ShowReadingTime = true
+  ShowShareButtons = false
+  ShowPostNavLinks = true
+  ShowBreadCrumbs = true
+  ShowCodeCopyButtons = true
+  ShowRssButtonInSectionTermList = true
+  ShowFullTextinRSS = false
+  ShowWordCount = true
+  ShowToc = true
+  TocOpen = false
+  UseHugoToc = true
+  mainSections = ["posts"]
+  DateFormat = "2006-01-02"
+
+  [params.assets]
+    favicon = "favicon.ico"
+    favicon16x16 = "favicon-16x16.png"
+    favicon32x32 = "favicon-32x32.png"
+    apple_touch_icon = "apple-touch-icon.png"
+    theme_color = "#2e2e33"
+
+  [params.homeInfoParams]
+    Title = "Henry 的技术笔记"
+    Content = "记录源码级学习笔记：MySQL / InnoDB、Kafka、Netty、Redis、JVM、Spring、Flink CDC / SeaTunnel / CDC 等，所有文章均对照源码逐条核对。"
+
+  [[params.socialIcons]]
+    name = "github"
+    url = "https://github.com/henryzhu19"
+
+  [params.search]
+    enable = true
+    limit = 20
+    fuzzy = true
+    contentlength = 5000
+
+[[menu.main]]
+  identifier = "archives"
+  name = "归档"
+  url = "/archives/"
+  weight = 10
+
+[[menu.main]]
+  identifier = "categories"
+  name = "分类"
+  url = "/categories/"
+  weight = 20
+
+[[menu.main]]
+  identifier = "series"
+  name = "系列"
+  url = "/series/"
+  weight = 30
+
+[[menu.main]]
+  identifier = "tags"
+  name = "标签"
+  url = "/tags/"
+  weight = 40
+
+[[menu.main]]
+  identifier = "search"
+  name = "搜索"
+  url = "/search/"
+  weight = 50

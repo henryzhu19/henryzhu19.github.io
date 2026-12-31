@@ -1,0 +1,47 @@
+/* Wider content column for long technical notes with tables and diagrams */
+:root {
+    --main-width: 900px;
+    --nav-width: 1120px;
+}
+
+/* Mermaid diagrams */
+.md-content pre.mermaid {
+    margin: 20px 0;
+    padding: 8px 0;
+    background: transparent !important;
+    text-align: center;
+    overflow-x: auto;
+}
+
+.md-content pre.mermaid svg {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Wide tables scroll horizontally instead of overflowing the page */
+.md-content table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+}
+
+/* Long code blocks: keep them compact */
+.md-content pre code {
+    font-size: 13.5px;
+    line-height: 1.55;
+}
+
+/* Inline code inside headings should not inflate line height */
+.md-content h2 code,
+.md-content h3 code {
+    font-size: 0.85em;
+}
+
+/* KaTeX display formulas scroll horizontally when wide */
+.md-content .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 0;
+}
