@@ -6,6 +6,7 @@ draft: false
 categories: ["Flink CDC"]
 tags: ["Flink CDC", "Oracle", "CDC", "源码"]
 series: ["Flink CDC 连接器源码解析"]
+order: 3
 ShowToc: false
 ---
 > **文档编号**：v7（2026-12-20）

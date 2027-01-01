@@ -5,6 +5,7 @@ lastmod: 2026-12-31T21:40:49+08:00
 draft: false
 categories: ["Redis"]
 tags: ["Redis", "面试", "图解"]
+order: 2
 ShowToc: false
 ---
 > 配套文档：[Redis 高频面试题与源码解析（完整版）](/posts/redis/redis-interview-complete/)

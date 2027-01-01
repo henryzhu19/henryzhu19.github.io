@@ -6,6 +6,7 @@ draft: false
 categories: ["Kafka"]
 tags: ["Kafka", "高吞吐", "源码"]
 series: ["Kafka 3.7.0 源码剖析"]
+order: 3
 ---
 > 顺序 IO · Page Cache · 零拷贝 · 批量压缩
 >

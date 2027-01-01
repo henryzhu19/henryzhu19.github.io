@@ -13,6 +13,8 @@
 | `scripts/publish.ps1` | 一键同步 + 提交 + 推送（有变更才提交） |
 | `scripts/install-task.ps1` | 注册 Windows 每日定时任务运行 `publish.ps1` |
 | `hugo.toml` | 站点配置（菜单、搜索、taxonomies 等） |
+| `layouts/home.html` | 主页模板（HomeInfo → 目录栏 → 文章列表） |
+| `layouts/_partials/home_directory.html` | 主页目录栏：按分类 → 系列分组展示全部文章，按 front matter `order` 排序 |
 | `layouts/_markup/render-codeblock-mermaid.html` | 将 ```` ```mermaid ```` 代码块渲染为 Mermaid 图 |
 | `layouts/_partials/extend_head.html` | 按页面按需注入 Mermaid / KaTeX 脚本 |
 | `static/js/mermaid-init.js` | Mermaid 初始化与明暗主题切换重绘 |
@@ -30,7 +32,7 @@ python scripts/sync_docs.py
 
 脚本会读取 `D:\` 下各工作区的源文档（可用环境变量 `DOCS_ROOT` 覆盖），并：
 
-1. 取首个 `# ` 标题作为文章标题，生成 front matter（日期取源文件修改时间）；
+1. 取首个 `# ` 标题作为文章标题，生成 front matter（日期取源文件修改时间，`order` 取脚本内 `ORDER` 表，用于主页目录栏的分组排序）；
 2. 把指向其他已发布文档的相对 / `file:///` 链接改写为站内 URL；
 3. 把本地图片路径改写为 `/images/...` 并复制资源到 `static/images/`；
 4. 输出到 `content/posts/<section>/<slug>.md`，并清理上一次生成的旧文件。

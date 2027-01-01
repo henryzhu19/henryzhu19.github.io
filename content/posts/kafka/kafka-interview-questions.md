@@ -5,6 +5,7 @@ lastmod: 2026-11-26T23:48:47+08:00
 draft: false
 categories: ["Kafka"]
 tags: ["Kafka", "面试", "源码"]
+order: 10
 ShowToc: false
 ---
 > 源码基线：Apache Kafka 3.7.0。文中路径相对于仓库根目录，行号以当前源码为准。

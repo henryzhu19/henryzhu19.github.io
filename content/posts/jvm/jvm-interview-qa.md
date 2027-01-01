@@ -5,6 +5,7 @@ lastmod: 2026-12-31T22:09:01+08:00
 draft: false
 categories: ["JVM"]
 tags: ["JVM", "HotSpot", "面试", "源码"]
+order: 1
 ShowToc: false
 ---
 > 文档编号：v3  

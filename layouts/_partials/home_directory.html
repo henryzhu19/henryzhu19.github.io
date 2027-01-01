@@ -1,0 +1,68 @@
+{{- /* Homepage directory: all posts grouped by category, then by series, ordered by front matter `order`. */ -}}
+{{- $preferred := slice "MySQL" "Kafka" "Netty" "JVM" "Spring" "Redis" "Flink CDC" "SeaTunnel" "CDC" "BookKeeper" "ZooKeeper" "算法" -}}
+{{- $posts := where site.RegularPages "Type" "posts" -}}
+
+{{- /* Resolve category terms: taxonomy keys are lowercased, get display name (LinkTitle) and URL from the term page. */ -}}
+{{- $found := slice -}}
+{{- range $key, $_ := site.Taxonomies.categories -}}
+  {{- $name := $key -}}
+  {{- $url := printf "categories/%s/" $key | relURL -}}
+  {{- with site.GetPage (printf "/categories/%s" $key) -}}
+    {{- $name = .LinkTitle -}}
+    {{- $url = .RelPermalink -}}
+  {{- end -}}
+  {{- $found = $found | append (dict "name" $name "url" $url) -}}
+{{- end -}}
+{{- $cats := slice -}}
+{{- range $p := $preferred -}}
+  {{- range $c := $found -}}{{- if eq $c.name $p -}}{{- $cats = $cats | append $c -}}{{- end -}}{{- end -}}
+{{- end -}}
+{{- $rest := slice -}}
+{{- range $c := $found -}}{{- if not (in $preferred $c.name) -}}{{- $rest = $rest | append $c -}}{{- end -}}{{- end -}}
+{{- range $c := sort $rest "name" -}}{{- $cats = $cats | append $c -}}{{- end -}}
+
+<section class="home-directory" aria-label="文章目录">
+  <header class="hd-head">
+    <h2 class="hd-title">目录</h2>
+    <span class="hd-meta">共 {{ len $posts }} 篇 · {{ len $cats }} 个分类</span>
+  </header>
+  <div class="hd-body">
+    {{- range $cat := $cats }}
+    {{- $catName := $cat.name }}
+    {{- $catPages := sort (where $posts "Params.categories" "intersect" (slice $catName)) "Params.order" "asc" }}
+    {{- $seriesOrder := slice }}
+    {{- range $p := $catPages }}
+      {{- with $p.Params.series }}
+        {{- $s := index . 0 }}
+        {{- if not (in $seriesOrder $s) }}{{ $seriesOrder = $seriesOrder | append $s }}{{ end }}
+      {{- end }}
+    {{- end }}
+    {{- $standalone := slice }}
+    {{- range $catPages }}{{ if not (isset .Params "series") }}{{ $standalone = $standalone | append . }}{{ end }}{{ end }}
+    <div class="hd-cat">
+      <h3 class="hd-cat-title">
+        <a href="{{ $cat.url }}">{{ $catName }}</a>
+        <span class="hd-num">{{ len $catPages }}</span>
+      </h3>
+      {{- range $s := $seriesOrder }}
+      {{- $list := where $catPages "Params.series" "intersect" (slice $s) }}
+      <div class="hd-series">
+        <div class="hd-series-title">{{ $s }}</div>
+        <ol class="hd-list hd-series-list">
+          {{- range $list }}
+          <li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+          {{- end }}
+        </ol>
+      </div>
+      {{- end }}
+      {{- with $standalone }}
+      <ul class="hd-list hd-standalone">
+        {{- range . }}
+        <li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+        {{- end }}
+      </ul>
+      {{- end }}
+    </div>
+    {{- end }}
+  </div>
+</section>

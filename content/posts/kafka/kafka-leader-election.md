@@ -6,6 +6,7 @@ draft: false
 categories: ["Kafka"]
 tags: ["Kafka", "Leader 选举", "源码"]
 series: ["Kafka 3.7.0 源码剖析"]
+order: 4
 ShowToc: false
 ---
 > 源码基线：Apache Kafka 3.7.0。文中路径相对于仓库根目录，行号以当前源码为准。

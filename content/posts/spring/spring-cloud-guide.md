@@ -5,6 +5,7 @@ lastmod: 2026-12-15T21:51:21+08:00
 draft: false
 categories: ["Spring"]
 tags: ["Spring Cloud", "微服务"]
+order: 2
 ShowToc: false
 ---
 文档编号：v1

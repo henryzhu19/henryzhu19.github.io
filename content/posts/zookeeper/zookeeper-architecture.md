@@ -6,6 +6,7 @@ draft: false
 categories: ["ZooKeeper"]
 tags: ["ZooKeeper", "架构", "源码"]
 series: ["ZooKeeper 源码解析"]
+order: 1
 ShowToc: false
 ---
 > 基于仓库 `master` 分支（`3.11.0-SNAPSHOT`）源码整理。

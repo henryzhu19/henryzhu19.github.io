@@ -6,6 +6,7 @@ draft: false
 categories: ["MySQL"]
 tags: ["InnoDB", "Undo Log", "MySQL", "源码"]
 series: ["庖丁解 MySQL 源码整理"]
+order: 5
 ShowToc: false
 ---
 > **文档编号：v1**

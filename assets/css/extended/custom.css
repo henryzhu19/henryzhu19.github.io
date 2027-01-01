@@ -45,3 +45,110 @@
     overflow-y: hidden;
     padding: 4px 0;
 }
+
+/* Homepage directory card */
+.home-directory {
+    background: var(--entry);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 24px 10px;
+    margin-bottom: var(--gap);
+}
+
+.home-directory .hd-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.home-directory .hd-title {
+    font-size: 22px;
+    margin: 0;
+}
+
+.home-directory .hd-meta {
+    color: var(--secondary);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.home-directory .hd-body {
+    columns: 2;
+    column-gap: 40px;
+}
+
+.home-directory .hd-cat {
+    break-inside: avoid;
+    margin: 0 0 12px;
+}
+
+.home-directory .hd-cat-title {
+    font-size: 16px;
+    margin: 0 0 4px;
+}
+
+.home-directory .hd-cat-title a {
+    color: var(--primary);
+}
+
+.home-directory .hd-cat-title a:hover {
+    text-decoration: underline;
+}
+
+.home-directory .hd-cat-title .hd-num {
+    color: var(--secondary);
+    font-size: 12px;
+    font-weight: 400;
+    margin-left: 6px;
+}
+
+.home-directory .hd-series-title {
+    color: var(--secondary);
+    font-size: 13px;
+    margin: 4px 0 0;
+}
+
+.home-directory .hd-list {
+    margin: 0;
+}
+
+.home-directory .hd-series-list {
+    padding-inline-start: 1.5rem;
+}
+
+.home-directory .hd-standalone {
+    list-style: none;
+    padding-inline-start: 0;
+}
+
+.home-directory .hd-standalone li::before {
+    content: "·";
+    color: var(--secondary);
+    margin-inline-end: 6px;
+}
+
+.home-directory .hd-list li {
+    font-size: 14px;
+    line-height: 1.55;
+    margin: 1px 0;
+}
+
+.home-directory .hd-list a {
+    color: var(--content);
+}
+
+.home-directory .hd-list a:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+}
+
+@media (max-width: 768px) {
+    .home-directory .hd-body {
+        columns: 1;
+    }
+}

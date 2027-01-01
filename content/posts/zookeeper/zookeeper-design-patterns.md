@@ -5,6 +5,7 @@ lastmod: 2026-12-02T21:21:53+08:00
 draft: false
 categories: ["ZooKeeper"]
 tags: ["ZooKeeper", "设计题"]
+order: 4
 ShowToc: false
 ---
 > 从 [INTERVIEW.md](/posts/zookeeper/zookeeper-interview/) 的「手写场景设计题」拆分而来，基于仓库 `master` 分支（`3.11.0-SNAPSHOT`）源码整理。

@@ -5,6 +5,7 @@ lastmod: 2026-12-06T19:51:09+08:00
 draft: false
 categories: ["CDC"]
 tags: ["OpenLogReplicator", "Oracle", "CDC", "源码"]
+order: 1
 ShowToc: false
 ---
 > 适用版本：master（v2.0.0，devel）

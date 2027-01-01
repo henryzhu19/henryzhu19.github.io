@@ -5,6 +5,7 @@ lastmod: 2026-12-02T21:22:13+08:00
 draft: false
 categories: ["ZooKeeper"]
 tags: ["ZooKeeper", "面试", "源码"]
+order: 3
 ShowToc: false
 ---
 > 基于仓库 `master` 分支（`3.11.0-SNAPSHOT`）源码整理，可作为面试复习 / 面试官题库使用。
