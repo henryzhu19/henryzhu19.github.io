@@ -56,7 +56,7 @@ hugo server -D
 - 每天 UTC 20:00（北京时间 04:00）定时重建部署；
 - 在 Actions 页面手动 `workflow_dispatch`。
 
-仓库 Settings → Pages → Source 需为 **GitHub Actions**（首次部署前已配置）。
+仓库 Settings → Pages → Source 为 **GitHub Actions**（已生效）。`origin` 使用 SSH 密钥（`~/.ssh/id_ed25519`）推送，无需交互登录。
 
 ## 本地定时同步（可选）
 
