@@ -5,7 +5,6 @@ lastmod: 2026-12-31T22:09:01+08:00
 draft: false
 categories: ["MySQL"]
 tags: ["MySQL", "InnoDB", "面试", "源码"]
-order: 10
 ShowToc: false
 ---
 > 源码基线：MySQL 26.10.0 Innovation trunk（上一 LTS 为 9.7.0，见 [MYSQL_VERSION:1](file:///D:/MySQL/mysql-server-trunk/mysql-server-trunk/MYSQL_VERSION#L1)）

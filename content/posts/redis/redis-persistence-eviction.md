@@ -5,7 +5,6 @@ lastmod: 2026-12-02T21:53:13+08:00
 draft: false
 categories: ["Redis"]
 tags: ["Redis", "持久化", "内存淘汰", "面试"]
-order: 3
 ShowToc: false
 ---
 > 源码仓库：`D:\Redis\redis-3.0-annotated`

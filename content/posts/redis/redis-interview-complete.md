@@ -5,7 +5,6 @@ lastmod: 2026-12-31T21:34:07+08:00
 draft: false
 categories: ["Redis"]
 tags: ["Redis", "面试", "源码"]
-order: 1
 ShowToc: false
 ---
 > 源码仓库：`D:\Redis\redis-3.0-annotated`

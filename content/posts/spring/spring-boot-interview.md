@@ -5,7 +5,6 @@ lastmod: 2026-12-15T21:44:52+08:00
 draft: false
 categories: ["Spring"]
 tags: ["Spring Boot", "Spring", "面试", "源码"]
-order: 1
 ShowToc: false
 ---
 文档编号：v6

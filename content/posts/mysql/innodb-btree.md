@@ -6,7 +6,6 @@ draft: false
 categories: ["MySQL"]
 tags: ["InnoDB", "B+Tree", "MySQL", "源码"]
 series: ["庖丁解 MySQL 源码整理"]
-order: 1
 ShowToc: false
 ---
 > **文档编号：v3**

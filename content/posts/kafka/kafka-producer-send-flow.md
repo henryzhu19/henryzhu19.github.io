@@ -6,7 +6,6 @@ draft: false
 categories: ["Kafka"]
 tags: ["Kafka", "生产者", "源码"]
 series: ["Kafka 3.7.0 源码剖析"]
-order: 1
 ---
 > 源码基线：Apache Kafka 3.7.0。文中路径相对于仓库根目录，行号以当前源码为准。
 >

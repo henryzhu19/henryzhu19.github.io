@@ -6,7 +6,6 @@ draft: false
 categories: ["Flink CDC"]
 tags: ["Flink CDC", "MySQL", "CDC", "源码"]
 series: ["Flink CDC 连接器源码解析"]
-order: 1
 ShowToc: false
 ---
 > **文档编号**：v12（2026-12-20）

@@ -5,7 +5,6 @@ lastmod: 2026-11-29T14:34:21+08:00
 draft: false
 categories: ["Spring"]
 tags: ["Spring Kafka", "Kafka", "源码"]
-order: 3
 ShowToc: false
 ---
 > 适用版本：当前仓库 `4.2.1-SNAPSHOT`

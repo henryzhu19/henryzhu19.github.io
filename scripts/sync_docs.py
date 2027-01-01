@@ -173,30 +173,6 @@ LINK_RE = re.compile(r'(!?\[[^\]]*\]\()([^)\s]+)((?:\s+"[^"]*")?\))')
 TOC_RE = re.compile(r"^\s{0,3}#{1,3}\s+.*(目录|Contents|Table of Contents)|^\s*\*\*(本文)?目录\*\*")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
-# Reading order inside each category on the homepage directory.
-# Series members share consecutive ascending numbers; standalone posts come last.
-ORDER = {
-    "innodb-btree": 1, "innodb-buffer-pool": 2, "innodb-lock": 3,
-    "innodb-redo-log": 4, "innodb-undo-log": 5, "mysql-binlog": 6,
-    "mysql-interview-qa": 10,
-    "kafka-producer-send-flow": 1, "kafka-consumer-poll-flow": 2, "kafka-high-throughput-io": 3,
-    "kafka-leader-election": 4, "kafka-cluster-crash-recovery": 5, "kafka-interview-questions": 10,
-    "netty-interview-4-2": 1,
-    "jvm-interview-qa": 1,
-    "spring-boot-interview": 1, "spring-cloud-guide": 2, "spring-kafka-listener-call-stack": 3,
-    "flink-cdc-mysql": 1, "flink-cdc-postgresql": 2, "flink-cdc-oracle": 3,
-    "redis-interview-complete": 1, "redis-interview-plain-language": 2, "redis-persistence-eviction": 3,
-    "seatunnel-cdc-overview": 1, "seatunnel-cdc-mysql": 2, "seatunnel-cdc-postgresql": 3, "seatunnel-cdc-oracle": 4,
-    "openlogreplicator-parser-decode": 1,
-    "mysql-binlog-connector-complete-guide": 2, "mysql-binlog-connector-overall-flow": 3,
-    "mysql-binlog-connector-gtid-parsing-chain": 4, "mysql-binlog-connector-transaction-payload": 5,
-    "mysql-binlog-connector-commit-order-writeset": 6,
-    "bookkeeper-storage-architecture": 1,
-    "zookeeper-architecture": 1, "zookeeper-client-server-flow": 2,
-    "zookeeper-interview": 3, "zookeeper-design-patterns": 4,
-    "leetcode-100-memory-guide": 1,
-}
-
 
 def page_url(entry: dict) -> str:
     return f"/posts/{entry['section']}/{entry['slug']}/"
@@ -212,8 +188,6 @@ def split_frontmatter(title: str, dt: datetime, entry: dict, show_toc: bool | No
              "tags: [" + ", ".join(q(t) for t in entry["tags"]) + "]"]
     if entry.get("series"):
         lines.append(f"series: [{q(entry['series'])}]")
-    if entry.get("order") is not None:
-        lines.append(f"order: {entry['order']}")
     if show_toc is not None:
         lines.append(f"ShowToc: {'true' if show_toc else 'false'}")
     lines.append("---")
@@ -345,7 +319,6 @@ def main() -> int:
     total_mermaid = 0
     missing = []
     for e in MANIFEST:
-        e["order"] = ORDER.get(e["slug"], 99)
         src = DOCS_ROOT / e["src"]
         if not src.exists():
             missing.append(str(src))

@@ -6,7 +6,6 @@ draft: false
 categories: ["CDC"]
 tags: ["mysql-binlog-connector-java", "MySQL", "GTID", "源码"]
 series: ["mysql-binlog-connector-java 源码解析"]
-order: 5
 ShowToc: false
 ---
 > 代码版本：v0.31.0（commit `64f9a9a`）  

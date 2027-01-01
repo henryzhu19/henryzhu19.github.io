@@ -6,7 +6,6 @@ draft: false
 categories: ["SeaTunnel"]
 tags: ["SeaTunnel", "CDC", "源码"]
 series: ["SeaTunnel CDC 源码解析"]
-order: 1
 ShowToc: false
 ---
 > **文档编号**：v1  

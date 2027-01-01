@@ -6,7 +6,6 @@ draft: false
 categories: ["ZooKeeper"]
 tags: ["ZooKeeper", "源码"]
 series: ["ZooKeeper 源码解析"]
-order: 2
 ShowToc: false
 ---
 > 从 [ARCHITECTURE.md](/posts/zookeeper/zookeeper-architecture/) 第 12 节独立而来，基于仓库 `master` 分支（`3.11.0-SNAPSHOT`）源码整理。

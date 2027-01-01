@@ -6,7 +6,6 @@ draft: false
 categories: ["Kafka"]
 tags: ["Kafka", "故障恢复", "ZooKeeper"]
 series: ["Kafka 3.7.0 源码剖析"]
-order: 5
 ShowToc: false
 ---
 > 面向对象：Java 后端工程师  
