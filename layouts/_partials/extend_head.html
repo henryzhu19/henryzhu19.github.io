@@ -17,6 +17,6 @@
 {{- end }}
 
 {{- if and .IsPage (strings.Contains .RawContent "```mermaid") }}
-<script defer src="{{ "vendor/mermaid/mermaid.min.js" | relURL }}"></script>
+<script defer src="{{ "vendor/mermaid/mermaid.min.js?v=11.17.2" | relURL }}"></script>
 <script defer src="{{ "js/mermaid-init.js" | relURL }}"></script>
 {{- end }}

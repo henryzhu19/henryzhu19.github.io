@@ -75,6 +75,9 @@ MANIFEST = [
          category="MySQL", tags=["MySQL", "Binlog", "源码"],
          series="庖丁解 MySQL 源码整理",
          assets=[("images/mysql-btree/*", "images/mysql-btree")]),
+    dict(src=f"{MYSQL_SRC}/MySQL_MVCC_with_Source.md", section="mysql", slug="mysql-mvcc",
+         category="MySQL", tags=["MySQL", "MVCC", "InnoDB", "源码"],
+         series="庖丁解 MySQL 源码整理"),
     dict(src=f"{MYSQL_SRC}/MySQL_Interview_QA_with_Source.md", section="mysql", slug="mysql-interview-qa",
          category="MySQL", tags=["MySQL", "InnoDB", "面试", "源码"]),
 
