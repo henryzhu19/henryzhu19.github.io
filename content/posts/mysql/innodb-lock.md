@@ -1,14 +1,14 @@
 ---
 title: "庖丁解 InnoDB 之 Lock（源码整理版）"
-date: 2026-12-31T21:40:01+08:00
-lastmod: 2026-12-31T21:40:01+08:00
+date: 2027-01-02T20:59:27+08:00
+lastmod: 2027-01-02T20:59:27+08:00
 draft: false
 categories: ["MySQL"]
 tags: ["InnoDB", "锁", "MySQL", "源码"]
 series: ["庖丁解 MySQL 源码整理"]
 ShowToc: false
 ---
-> **文档编号：v4**
+> **文档编号：v5**
 >
 > 源码基线：MySQL **26.10.0 Innovation** trunk（本仓库 [MYSQL_VERSION:1-7](MYSQL_VERSION#L1-L7)，上一 LTS 为 9.7.0）
 >
@@ -19,6 +19,8 @@ ShowToc: false
 > v3 说明：新增[全景速览](#全景速览一张图看懂-innodb-加锁)与[第 0 章：一条 UPDATE 的加锁之旅（通俗例子）](#0-一条-update-的加锁之旅通俗例子)（不涉及源码，先建立直觉）；第 1–10 章补充大量**可直接上机演练**的例子（Session A/B 时序、完整建表脚本、预期锁与报错），并在每章末尾加「白话小结」。
 >
 > v4 说明：为全部 **71 段 C++ 源码节选 + 3 段 text 节选**逐块补充「**白话翻译**」——紧跟代码块，用一两句话说明这段代码到底在做什么、关键参数/返回值是什么意思；源码节选本身一字未改。
+>
+> v5 说明：新增[第 12 章：延伸——美团《Innodb中的事务隔离级别和锁的关系》逐节整理](#12-延伸美团innodb中的事务隔离级别和锁的关系逐节整理)——把这篇 2014 年经典入门文章的目录、例子（`class_teacher` 实验）用白话重讲一遍，并补充「对照本仓库源码的 10 条勘误速查表」（例如它描述的『每行两个隐藏版本号』并非 InnoDB 实现，真实是 `DB_TRX_ID` + `DB_ROLL_PTR` + Undo + ReadView；`unlock_row` 提前放锁只在 RC 及以下生效）。
 >
 > 阅读约定：
 > - 行文采用「**先白话、后源码**」：每节先用大白话和类比把问题讲清楚（「一句话理解 / 打个比方」），再给出源码位置与节选作为依据；**每段源码节选后面都有一句「白话翻译」**；两者表述冲突时以源码节选为准。
@@ -33,6 +35,7 @@ ShowToc: false
 | v2 | 2026-12-29 | 通俗化改版：每章/节增加「一句话理解 / 先打个比方 / 用大白话说」导读，把生涩段落改写为白话 + 类比（全部源码节选与行号证据保持不变）；15 张 Mermaid 图统一配色与视觉层次（classDef、圆角/泳道节点、高亮链路）；新增 11.0「如果只记五句话」 |
 | v3 | 2026-12-29 | 更通俗 + 丰富例子：新增「全景速览」图与「0. 一条 UPDATE 的加锁之旅」通俗走查；1–10 章补充 Session A/B 对照实验（三类异象、快照读 vs 加锁读、RC vs RR、NOWAIT/SKIP LOCKED、等待/唤醒/死锁/超时、隐式锁、Delete Mark 重复键、间隙阻塞插入等）；每章末尾新增「白话小结」 |
 | v4 | 2026-12-29 | 代码讲解通俗化：为全部 71 段 C++ 源码节选 + 3 段 text 节选逐块新增「白话翻译」引用块，逐段说明代码在做什么、关键字段/返回值含义（源码节选未改动） |
+| v5 | 2026-12-29 | 并入美团技术团队《Innodb中的事务隔离级别和锁的关系》（2014）：新增第 12 章，按原文小节整理两段锁、四种隔离级别、`class_teacher` 表上的 RC/RR 实验、MVCC/快照读/当前读、Next-Key 锁（含区间示意图）；并附 10 条源码对齐与勘误速查（MVCC 实现、unlock_row 作用范围、Serializable 锁粒度等） |
 
 ---
 
@@ -119,6 +122,18 @@ ShowToc: false
   - [11.0 如果只记五句话](#110-如果只记五句话)
   - [11.1 原文总结](#111-原文总结)
   - [11.2 源码视角的补充](#112-源码视角的补充)
+- [12. 延伸：美团《Innodb中的事务隔离级别和锁的关系》逐节整理](#12-延伸美团innodb中的事务隔离级别和锁的关系逐节整理)
+  - [12.1 一次封锁 or 两段锁？](#121-一次封锁-or-两段锁)
+  - [12.2 四种隔离级别：先用一张表对齐 ANSI](#122-四种隔离级别先用一张表对齐-ansi)
+  - [12.3 MySQL 中锁的种类：表锁、行锁、MDL](#123-mysql-中锁的种类表锁行锁mdl)
+  - [12.4 Read Committed：写要加锁，读却不加锁？](#124-read-committed写要加锁读却不加锁)
+  - [12.5 Repeatable Read 的「读」：三个事务的快照实验](#125-repeatable-read-的读三个事务的快照实验)
+  - [12.6 不可重复读 vs 幻读；悲观锁 vs 乐观锁](#126-不可重复读-vs-幻读悲观锁-vs-乐观锁)
+  - [12.7 原文的 InnoDB MVCC 描述与源码对齐](#127-原文的-innodb-mvcc-描述与源码对齐)
+  - [12.8 「读」与「读」的区别：快照读 vs 当前读](#128-读与读的区别快照读-vs-当前读)
+  - [12.9 「写」（当前读）与 Next-Key 锁：原文的核心实验](#129-写当前读与-next-key-锁原文的核心实验)
+  - [12.10 Serializable：读加共享锁，写加排他锁](#1210-serializable读加共享锁写加排他锁)
+  - [12.11 原文观点对照与勘误速查](#1211-原文观点对照与勘误速查)
 - [附录 A 版本差异速查](#附录-a-版本差异速查)
 - [附录 B 源码索引](#附录-b-源码索引)
 - [参考](#参考)
@@ -3768,6 +3783,352 @@ flowchart TB
 
 ---
 
+## 12. 延伸：美团《Innodb中的事务隔离级别和锁的关系》逐节整理
+
+> 来源：美团技术团队《Innodb中的事务隔离级别和锁的关系》（2014-08-20，作者 ameng，<https://tech.meituan.com/2014/08/20/innodb-lock.html>，见[参考](#参考)第 18 条）。这是一篇流传很广的入门文章：它用一张 `class_teacher` 表，把「隔离级别 → 锁 → 快照读/当前读 → MVCC → Next-Key」串成了一条线。
+>
+> 下面按原文的小节顺序整理它的观点与实验（**白话重讲 + 原文例子照录**），并补上原文没有的视角：**对照本仓库源码，哪些说法今天需要修正**——集中汇总在 [12.11 速查表](#1211-原文观点对照与勘误速查)。
+
+### 12.1 一次封锁 or 两段锁？
+
+**原文观点**：为了防死锁，应用开发中常推荐「一次封锁法」——方法一开始就知道会用到哪些数据，全部锁住，运行完再全部解锁；但数据库里不适用，因为**事务开始时数据库并不知道会用到哪些数据**。所以数据库遵循**两段锁协议**：把事务分成加锁阶段和解锁阶段。
+
+- **加锁阶段**：读之前要拿到 S 锁（共享锁：别人还能加共享锁，但不能加排他锁）；写之前要拿到 X 锁（排他锁：别人什么锁都不能加）。加锁不成功就进入等待状态，直到加锁成功才继续执行。
+- **解锁阶段**：事务一旦释放了一个封锁，就进入解锁阶段；该阶段只能解锁，不能再加锁。
+
+原文用一张表说明事务里的锁是什么时候加的：
+
+| 事务里的 SQL | 加锁 / 解锁处理 |
+| --- | --- |
+| `begin;` | — |
+| `insert into test ...` | 加 insert 对应的锁 |
+| `update test set ...` | 加 update 对应的锁 |
+| `delete from test ...` | 加 delete 对应的锁 |
+| `commit;` | 提交时**同时释放** insert、update、delete 对应的锁 |
+
+**白话**：这就是 [2.1 节](#21-2pl-与-sx-锁) 的 2PL。原文强调两段锁能保证并发调度**可串行化**，但它**不能避免死锁**——死锁要靠后台检测和超时来解决（见 [第 7 章](#7-死锁检测)）。
+
+**对齐源码**：InnoDB 的「全部放锁」发生在提交/回滚（[8.1 节](#81-事务结束释放lock_trx_release_locks)）；RC 下对不满足条件记录「先加后放」是工程上的放宽（[3.4 节](#34-缩小加锁范围的三种优化)、[8.3 节](#83-rc-下提前放锁try_unlock-与-lock_rec_unlock)），只在低隔离级别生效，详见 12.11。
+
+### 12.2 四种隔离级别：先用一张表对齐 ANSI
+
+原文给出的标准定义表（与 [1.1 节](#11-ansi-隔离级别与三类异象) 同一张）：
+
+| 隔离级别 | 脏读（Dirty Read） | 不可重复读（NonRepeatable Read） | 幻读（Phantom Read） |
+| --- | --- | --- | --- |
+| 未提交读（Read uncommitted） | 可能 | 可能 | 可能 |
+| 已提交读（Read committed） | 不可能 | 可能 | 可能 |
+| 可重复读（Repeatable read） | 不可能 | 不可能 | 可能 |
+| 可串行化（Serializable） | 不可能 | 不可能 | 不可能 |
+
+原文的四条注释：
+
+- **未提交读（RU）**：允许脏读，即可能读到其他会话未提交事务修改的数据；
+- **提交读（RC）**：只能读到已提交的数据；Oracle 等多数数据库默认是该级别；
+- **可重复读（RR）**：同一事务内的查询都与事务开始时刻一致；**InnoDB 默认级别**；SQL 标准里它消除了不可重复读，但仍存在幻读；
+- **串行读（Serializable）**：完全串行化的读，每次读都需要获得锁，读写互相阻塞。
+
+**白话 + 对齐**：这张表是 **ANSI 标准**的定义；MySQL 的真实表现要分「加锁读」和「快照读」看（[1.3 节](#13-mysql-innodb-与-ansi-对照表)）——比如快照读下，InnoDB 的 RR 连幻读都挡了（12.5 节的实验也验证了这一点）。另外原文说 RU「任何操作都不会加锁」并不准确：RU 的写操作、加锁读照样加锁，只是普通 SELECT 不拿 ReadView 判可见性、直接读最新版本（[1.4 节](#14-源码落点隔离级别与读写分支)、12.11 第 1 条）。
+
+### 12.3 MySQL 中锁的种类：表锁、行锁、MDL
+
+**原文观点**：MySQL 中的锁种类很多——有常见的**表锁**和**行锁**，也有新加入的 **Metadata Lock** 等。
+
+- **表锁**：对一整张表加锁，分读锁和写锁；锁住整张表会导致并发能力下降，一般在做 **DDL** 时使用；
+- **行锁**：锁住数据行，加锁方法复杂，但只锁有限的数据、并发能力强——MySQL 主要用行锁处理并发事务，原文主要讨论行锁。
+
+**白话 + 对齐**：原文的「行锁」对应本文的 InnoDB **记录锁**（Record / Gap / Next Key，见 [第 2、3 章](#2-innodb-加锁概述)），外加表级意向锁 IS/IX（[5.5 节](#55-表锁与意向锁简)）。**MDL（元数据锁）是 MySQL Server 层的锁**，保护表结构、防止「一边改表结构一边 DML」，它不属于 InnoDB 的 `lock_sys`，别和 InnoDB 的表锁搞混。
+
+### 12.4 Read Committed：写要加锁，读却不加锁？
+
+先复现原文的两张小表（建表 + 数据）：
+
+```sql
+CREATE TABLE `class_teacher` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `class_name` varchar(100) NOT NULL,
+  `teacher_id` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_teacher_id` (`teacher_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4;
+
+-- 原文初始数据：
+-- +----+--------------+------------+
+-- | id | class_name   | teacher_id |
+-- +----+--------------+------------+
+-- |  1 | 初三一班     |          1 |
+-- |  3 | 初二一班     |          2 |
+-- |  4 | 初二二班     |          2 |
+-- +----+--------------+------------+
+```
+
+原文把会话切到 RC，并设置 binlog 格式：
+
+```sql
+SET session transaction isolation level read committed;
+SET SESSION binlog_format = 'ROW';   -- 或者是 MIXED
+```
+
+**实验 1：两事务改同一行——谁先拿锁谁赢**
+
+| 时间 | 事务 A | 事务 B |
+| --- | --- | --- |
+| 1 | `begin;` | `begin;` |
+| 2 | `update class_teacher set class_name='初三二班' where teacher_id=1;`（拿到 teacher_id=1 这行的写锁，**一直不 commit**） | |
+| 3 | | `update class_teacher set class_name='初三三班' where teacher_id=1;` → **拿不到锁，一直等待**，直到超时 |
+
+**白话**：这是「写-写冲突」——同一行都要 X 锁，A 不松手，B 只能排队（等待超时、死锁的规则见 [第 7 章](#7-死锁检测)）。
+
+**实验 2：WHERE 条件列上没有索引会怎样？**
+
+```sql
+update class_teacher set teacher_id = 3 where class_name = '初三一班';
+```
+
+原文的观察：`class_name` 没有索引，MySQL 不知道哪些行满足 `class_name = '初三一班'`——**存储引擎层会先把所有记录都加锁后返回**，再由 MySQL Server 层逐个过滤。MySQL 在这里做了改进：Server 判完发现不满足条件后，会调用 `unlock_row` 把不满足条件的记录**释放锁**（这其实**违背了两段锁协议的约束**，但为了效率还是做了）。好处是最后只留满足条件记录上的锁；代价是每条记录的「加锁动作」仍然省不掉。所以对数据量很大的表做无索引批量修改会特别慢，还会出现「没改到的行也被锁过」的现象。
+
+**对齐源码（重要）**：
+
+- 「RC 下读取都不加锁」只对**快照读**成立；`SELECT ... FOR UPDATE/SHARE` 与写操作照样加锁（[1.2 节](#12-写操作加锁读与快照读)）。
+- 原文说「unlock_row 提前放锁……这种情况同样适用于默认的 RR」——按源码，`ha_innobase::unlock_row()`（[ha_innodb.cc:10279-10323](storage/innobase/handler/ha_innodb.cc#L10279-L10323)）的注释明确写着：**在更高隔离级别里 `try_unlock()` 是 no-op**，只有当 `trx->releases_non_matching_rows()`（即 RC/RU）时才会设置 `new_rec_lock`；`row_prebuilt_t::try_unlock()`（[row0mysql.cc:2484-2560](storage/innobase/row/row0mysql.cc#L2484-L2560)）里的 `ut_ad(trx->releases_non_matching_rows())` 也印证了这一点。也就是说：
+  - **RC / RU**：不匹配的记录先加锁、Server 判完**当场放掉**（窗口很小，但确实先加过）；
+  - **RR**：不匹配记录的锁**不会**当场放掉，要留到事务结束——这正是「RR 下用无索引列 UPDATE 会把扫过的行全锁住」的原因。
+- 详见 [3.4 节](#34-缩小加锁范围的三种优化) 与 [8.3 节](#83-rc-下提前放锁try_unlock-与-lock_rec_unlock)。
+
+### 12.5 Repeatable Read 的「读」：三个事务的快照实验
+
+InnoDB 默认就是 RR。原文先展示 **RC 下「不可重读」**（同一张 `class_teacher` 表）：
+
+| 时间 | 事务 A（RC） | 事务 B |
+| --- | --- | --- |
+| 1 | `begin; select id,class_name,teacher_id from class_teacher where teacher_id=1;` → 读到 `(1,初三二班,1)`、`(2,初三一班,1)` | `begin;` |
+| 2 | | `update class_teacher set class_name='初三三班' where id=1; commit;` |
+| 3 | 再查 `teacher_id=1` → 读到 `(1,初三三班,1)`、`(2,初三一班,1)` | |
+
+后一次和前一次结果不一样——**不可重复读**。
+
+原文接着做 **RR 下的三事务实验**：
+
+| 时间 | 事务 A（RR） | 事务 B | 事务 C |
+| --- | --- | --- | --- |
+| 1 | `begin; select ... where teacher_id=1;` → 两行原值 | `begin;` | `begin;` |
+| 2 | | `update ... set class_name='初三三班' where id=1; commit;` | |
+| 3 | | | `insert into class_teacher values (null,'初三三班',1); commit;` |
+| 4 | 再查 `teacher_id=1` → **还是两行原值**（既看不到 B 改的，也看不到 C 新插的） | | |
+| 5 | `commit;` | | |
+
+原文的结论：**MySQL 的 RR 级别「解决了幻读的读问题」**——B 改了、C 插了，A 两次查询看到的一模一样。
+
+**白话 + 源码对照**：这就是 [1.2 节](#12-写操作加锁读与快照读) 的**快照读**。A 在第一次 SELECT 时拍下一张合影（`ReadView`），之后一直按这张合影去 Undo 版本链上找旧版本——B 的修改、C 的新插入都发生在合影之后，A 当然看不到；并不是「A 把读到的行都加了锁」（[1.3 节](#13-mysql-innodb-与-ansi-对照表) 已说明 RR 快照读靠 MVCC）。注意原文说的是「**读**问题解决了」——当前读（UPDATE、加锁读）的幻读要靠 12.9 的 Next-Key 锁。
+
+### 12.6 不可重复读 vs 幻读；悲观锁 vs 乐观锁
+
+**原文要点 1——两者的区别**：
+
+- **不可重复读**重点在 **update / delete**：同一条记录被改了/删了，两次读到的值不同；
+- **幻读**重点在 **insert**：同样的 WHERE 条件，结果集里凭空多出（或少掉）了行。
+
+原文用「纯锁」的思路解释：在 RR 里，第一次读到数据后就把这些数据加锁，别人改不了 → 实现可重复读；但**行锁锁不住 insert**——别人照样能插新行，这就是幻读，光靠行锁避免不了，需要 Serializable（读加读锁、写加写锁、读写互斥）。所以成熟的数据库（MySQL、Oracle、PostgreSQL 等）出于性能考虑，改用 **MVCC（多版本并发控制）**来避免这两种问题。
+
+**原文要点 2——悲观锁 vs 乐观锁**：
+
+- **悲观锁**：对被外界（本事务、其他事务、外部系统）修改持保守态度，整个处理过程把数据锁住；依赖数据库的锁机制；读写互斥。
+- **乐观锁**：更宽松，大多基于「数据版本号」实现：表里加一个 `version` 字段；读数据时把版本号一起读出；更新时把版本号加一，并与数据库当前版本比对——提交的版本号大于当前版本才更新，否则视为过期数据。
+
+一个「应用层乐观锁」的小例子：
+
+```sql
+-- 先读：SELECT class_name, version FROM class_teacher WHERE id = 1;  -- 假设读到 version = 7
+UPDATE class_teacher
+   SET class_name = '初三二班', version = version + 1
+ WHERE id = 1 AND version = 7;
+-- 影响行数 = 1 → 抢到了；= 0 → 期间被别人改过 → 重新读、重试
+```
+
+**对齐/勘误**：
+
+- 原文说 MySQL / Oracle / PostgreSQL「使用以乐观锁为理论基础的 MVCC」——措辞不太严谨。**悲观锁 / 乐观锁**说的是「要不要提前加锁」的并发控制策略；**MVCC** 是「多版本 + 快照读」机制，让读操作不必加锁。InnoDB 是**写用悲观锁（加锁），读用 MVCC（快照读）**。
+- 应用层的 `version` 字段和 InnoDB 内部给记录加的 `DB_TRX_ID` 不是一回事：前者是用户表的业务列，后者是引擎私有系统列（见 12.7）。
+
+### 12.7 原文的 InnoDB MVCC 描述与源码对齐
+
+原文对「InnoDB 的 MVCC 实现」是这样讲的（要点转述）：
+
+- InnoDB 会在**每行数据后添加两个额外的隐藏值**：一个记录这行数据何时被创建，一个记录何时过期（被删除）；实际存的不是时间，而是**事务的版本号**（每开一个新事务，版本号递增）；
+- 在 RR 下：
+  - **SELECT**：只读取「创建版本号 <= 当前事务版本号」且「删除版本号为空 或 > 当前事务版本号」的行；
+  - **INSERT**：把当前事务版本号保存为行的创建版本号；
+  - **DELETE**：把当前事务版本号保存为行的删除版本号；
+  - **UPDATE**：插入一条新记录（把当前事务版本号保存为行创建版本号），同时把当前事务版本号保存到原来被删除的行上。
+- 原文评价：每行记录都要额外存储空间、更多行检查与维护；但减少了锁的使用，大多数读操作不用加锁，性能很好。
+
+**⚠️ 对齐源码（这是原文最需要修正的一段）**：上面这套「创建版本号 + 删除版本号、UPDATE = 删旧 + 插新」是教科书里的一种通用 MVCC 描述，**不是 InnoDB 的实现**。InnoDB 的真实机制是——
+
+1. **记录上是两个系统列，而不是两个版本号**：
+   - `DB_TRX_ID`（**6 字节**）：最近一次插入或删除标记这条记录的事务 ID；
+   - `DB_ROLL_PTR`（**7 字节**）：回滚指针，指向 Undo Log 里的旧版本；
+   - 另外，表没有主键时才有 `DB_ROW_ID`（6 字节隐藏主键）。
+   - 长度常量见 [data0type.h:178-193](storage/innobase/include/data0type.h#L178-L193)（`DATA_TRX_ID_LEN = 6`、`DATA_ROLL_PTR_LEN = 7`）；系统列说明见 [rem0types.h:62-65](storage/innobase/include/rem0types.h#L62-L65)。
+2. **没有「删除版本号」这一列**：删除 = 记录头打上 Delete Mark（一个标志位）+ 写入删除事务的 `DB_TRX_ID`。UPDATE 也不是总「删旧 + 插新」：能原地改就原地写新版本（旧版本写进 Undo）；主键/变长放不下时才 delete-mark 旧记录 + 插入新记录。
+3. **可见性判定靠 `ReadView::changes_visible()`**（不是直接比较两个版本号字段，[read0types.h:159-175](storage/innobase/include/read0types.h#L159-L175)）：
+
+```cpp
+// [read0types.h:159-175] 节选
+[[nodiscard]] bool changes_visible(trx_id_t id) const override {
+  ut_ad(id > 0);
+
+  if (id < m_up_limit_id || id == m_creator_trx_id) {
+    return true;                       // 低水位以下 或 我自己改的：可见
+  }
+  if (id >= m_low_limit_id) {
+    return false;                      // 高水位及以上：不可见
+  }
+  if (m_ids.empty()) {
+    return true;
+  }
+  const ids_t::value_type *p = m_ids.data();
+  return !std::binary_search(p, p + m_ids.size(), id);  // 在活跃集合里 → 不可见
+}
+```
+
+> **白话翻译**：拿记录上的 `DB_TRX_ID` 来比大小——比「低水位」小说明是拍合影前早就提交的，可见；是自己改的也可见；达到「高水位」说明是拍合影之后才开的事务，不可见；夹在中间就看它是否还在拍合影时的活跃事务名单 `m_ids` 里——在名单里（当时没提交）就不可见，不在就可见。四个字段见 [read0types.h:244-266](storage/innobase/include/read0types.h#L244-L266)：`m_up_limit_id` 低水位、`m_low_limit_id` 高水位、`m_creator_trx_id` 创建者自己、`m_ids` 拍快照时活跃的读写事务集合。
+
+4. **RC 与 RR 的差别就在 ReadView 什么时候拍**：RC 每条语句重新拍（所以能看到别人刚提交的修改），RR 第一次一致性读拍完后整个事务复用（所以两次 SELECT 结果一样，即 12.5 节的现象）。入口见 [1.4 节](#14-源码落点隔离级别与读写分支) 的 `trx_assign_read_view()`；Undo 版本链细节见配套的 [Undo 文档](/posts/mysql/innodb-undo-log/)。
+
+**打个比方**：`DB_TRX_ID` 像记录上的「最后修改人」门牌，`DB_ROLL_PTR` 像「上一版存在哪」的链接；`ReadView` 是你手里的「合影」——拿门牌去和合影比，就知道这个版本该不该看见。
+
+### 12.8 「读」与「读」的区别：快照读 vs 当前读
+
+**原文的划分**：
+
+- **快照读**：普通 `select * from table ...;`
+- **当前读**：特殊的读操作，以及插入/更新/删除，都属于当前读——处理的都是当前的数据，需要加锁：
+  - `select * from table where ? lock in share mode;`
+  - `select * from table where ? for update;`
+  - `insert;` / `update;` / `delete;`
+
+原文的解释：隔离级别虽然只定义了读数据的要求，但 MySQL 为了减少锁处理（含等待）时间、提升并发，引入了快照读——让普通 SELECT 不加锁；而 `update`、`insert` 这些「当前读」需要另一套模块来处理（就是原文后半段的 Next-Key 锁）。
+
+**白话**：同 [1.2 节](#12-写操作加锁读与快照读) 和 [第 0 章](#0-一条-update-的加锁之旅通俗例子)——普通 SELECT 看「过去」（自己那张合影，不加锁），其余操作看「现在」并加锁。
+
+**对齐**：原文说「事务的隔离级别实际上都是定义了当前读的级别」，这话便于记忆，但不够完整：InnoDB 的隔离级别**同时**决定两件事——快照读怎么拍 ReadView（RC 每条语句 / RR 事务级），加锁读怎么加锁（RC 只锁记录 / RR 用 Next-Key）。所以本文一直强调要把「加锁访问」和「快照访问」分开讨论（[1.3 节](#13-mysql-innodb-与-ansi-对照表)）。
+
+### 12.9 「写」（当前读）与 Next-Key 锁：原文的核心实验
+
+原文的思路分三步：**行锁**防改/删冲突；但防不住别人**插入** → 加 **GAP（间隙）锁**；**Next-Key 锁 = 行锁 + GAP 锁**。
+
+**实验 3：RC vs RR 下「插进同一区间」的对比**
+
+仍用 `class_teacher`（`teacher_id` 有索引），假设 `teacher_id=30` 的行 `id=2`：
+
+**RC 级别**：
+
+| 时间 | 事务 A（RC） | 事务 B |
+| --- | --- | --- |
+| 1 | `begin; select id,class_name,teacher_id from class_teacher where teacher_id=30;` → 读到 `(2,初三二班,30)` | `begin;` |
+| 2 | | `update class_teacher set class_name='初三四班' where teacher_id=30;`<br/>`insert into class_teacher values (null,'初三二班',30); commit;` |
+| 3 | 再查 `teacher_id=30` → `(2,初三四班,30)` **和** `(10,初三二班,30)` 两行（多出一行） | |
+| 4 | `commit;` | |
+
+**RR 级别**：
+
+| 时间 | 事务 A（RR） | 事务 B |
+| --- | --- | --- |
+| 1 | `begin; select ... where teacher_id=30;` → 读到 `(2,初三二班,30)` | `begin;` |
+| 2 | | `update ... where teacher_id=30;`（执行成功，拿到锁） |
+| 3 | | `insert into class_teacher values (null,'初三二班',30);` → **waiting…**（被挡住） |
+| 4 | 再查 `teacher_id=30` → 结果集不会多出新行（B 的 insert 还卡着） | |
+| 5 | `commit;` | → 事务 A 提交后，B 的 insert 才执行成功 |
+
+> 说明：原文这张 RR 表里 A 的第二次 `select` 显示的是 `(2,初三四班,30)`，按 RR 快照读普通 SELECT 应仍看到旧值 `(2,初三二班,30)`（只有加锁读/当前读才会读到 `初三四班`）——原表各列的对齐在网页抓取时可能有错位。核心结论看原文文字：**RR 下 B 的 insert 被 Gap 锁挡住，等 A 提交后才执行**。
+
+原文点评：RC 下 A 的 UPDATE「改遍了 `teacher_id=30` 的数据」，可 B 插进来的新行「没被之前的 UPDATE 改到」、还会出现在查询里——这就是**当前读的幻读**；RR 下 A 执行 UPDATE 时加了锁，B 插不进来，前后数据保持一致——这个挡插入的锁就是 **Gap 锁**。
+
+**原文如何解释这个锁**：`class_teacher` 的 `teacher_id` 是二级索引，InnoDB 维护的是 `(索引字段, 主键 id)` 的有序结构（原文画成链表帮助理解）。它把 `teacher_id` 的值切成几段区间：
+
+- `(-∞, 5]`
+- `(5, 30]`
+- `(30, +∞)`
+
+`update ... where teacher_id = 30` 不仅用**行锁**锁住对应的数据行，还在两边的区间 `(5, 30]` 和 `(30, +∞)` 都加了 **gap 锁**，于是事务 B 无法在这两个区间里 insert 新数据。
+
+```mermaid
+flowchart LR
+    NEG(["(-∞)"]) -->|"区间 (-∞, 5]"| R5["teacher_id = 5"]
+    R5 -->|"区间 (5, 30]"| R30["teacher_id = 30<br/>命中的记录"]
+    R30 -->|"区间 (30, +∞)"| POS(["(+∞)"])
+
+    subgraph LOCK["UPDATE ... WHERE teacher_id = 30（RR）"]
+        direction TB
+        A["行锁：锁住 teacher_id=30 的记录本身"]
+        B["Gap 锁：挡住 (5,30] 与 (30,+∞) 这两段空当里的插入"]
+    end
+
+    classDef rec fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px,color:#E65100
+    classDef plain fill:#ECEFF1,stroke:#90A4AE,color:#546E7A
+    classDef lock fill:#F3E5F5,stroke:#6A1B9A,stroke-width:1.5px,color:#4A148C
+    class R30 rec
+    class R5,NEG,POS plain
+    class A,B lock
+    style LOCK fill:#FAFAFA,stroke:#90A4AE,stroke-dasharray:4 3
+```
+
+**实验 4：锁住「不需要锁的区间」**（原文特别提醒的副作用）
+
+| 时间 | 事务 A（执行 update） | 事务 C（执行 insert） |
+| --- | --- | --- |
+| 1 | `begin;` | `begin;` |
+| 2 | `update class_teacher set class_name='初一一班' where teacher_id=20;`（**没有匹配到任何行**） | |
+| 3 | | `insert into class_teacher values (null,'初三五班',10);` → **waiting…**（10 落在 `(5,30]` 区间里） |
+| 4 | | `insert into class_teacher values (null,'初三五班',40);` → 成功（40 落在 `(30,+∞)`，没被锁） |
+| 5 | `commit;` | → 事务 A 提交后，`teacher_id=10` 这条 insert 才成功 |
+
+原文的解释：`teacher_id=20` 落在 `(5, 30]` 区间，**即使没改到任何一行**，InnoDB 也会给这段区间加 gap 锁；其它区间不受影响，所以 40 能正常插入。
+
+**没有索引的列更狠**：
+
+```sql
+update class_teacher set teacher_id = 7 where class_name = '初三八班';
+```
+
+即使 `class_name = '初三八班'` **一行都匹配不到**，也会给**全表加 gap 锁**——没有索引就没有排序、没有区间，Server 过滤后也没法像行锁那样自动解除；除非事务提交，否则其他事务**插入任何数据**都会被挡住。
+
+**原文的结论**：行锁防止别的事务修改/删除，GAP 锁防止别的事务新增；行锁 + GAP 锁结合形成的 **Next-Key 锁**，共同解决了 RR 级别在写数据时的幻读问题。
+
+**对齐/精确化（对照本仓库源码）**：
+
+- 原文「两侧区间 `(5,30]` 和 `(30,+∞)` 加 gap 锁」是直观示意。更精确的形态见 [3.3–3.5 节](#33-加锁规则总括)：索引记录按 `(teacher_id, id)` 排序；RR 下 `WHERE teacher_id = 30` 等值扫描，对**命中的每个索引记录**加 Next Key Lock（= 记录 + 左侧间隙），对**第一条不满足条件的记录**加 Gap Lock（trunk 行为）。效果等价于把「30 左边那段」和「30 右边到下一个不相等键之间」都封住，所以 B 插 `teacher_id=30` 被挡。
+- 实验 4 的 `teacher_id=20` 查无命中 → 对第一条大于 20 的记录（30 那条）加 **Gap Lock** 封住 `(5,30]`（[3.3 节](#33-加锁规则总括) 优化②）；原文用「区间」描述是等价的。
+- 「无索引全表加 gap 锁」：准确说是全表扫描，扫到的所有记录都加 Next-Key（记录 + 左侧 gap），一直锁到 supremum——结果就是所有空隙都被封死（[3.3 节](#33-加锁规则总括)「所有扫描到的记录」）。
+- **别把 RC 和 RR 搞混**：原文实验 3 里 RC 不挡 insert，是因为低隔离级别下 `trx->skip_gap_locks()` 为真、不加 gap（[1.4 节](#14-源码落点隔离级别与读写分支)、[3.3 节](#33-加锁规则总括)）；RR 才有 Next-Key / Gap 挡插入。
+
+### 12.10 Serializable：读加共享锁，写加排他锁
+
+**原文观点**：这个级别很简单——**读加共享锁，写加排他锁，读写互斥**；用的是悲观锁的理论，实现简单、数据更安全，但**并发能力非常差**。如果业务并发特别少（甚至没有并发），同时又要求数据及时可靠，可以用这种模式。原文还吐槽了一句：不要看到 SELECT 就以为一定不会加锁——在 Serializable 级别，照样会加锁！
+
+**对齐源码**：在 InnoDB 里，Serializable 的普通 SELECT 会被隐式转成加锁读——`ha_innobase::external_lock()` 把 `select_lock_type` 从 `LOCK_NONE` 改成 `LOCK_S`（[ha_innodb.cc:19145-19149](storage/innobase/handler/ha_innodb.cc#L19145-L19149)，见 [1.4 节](#14-源码落点隔离级别与读写分支)），之后走和 `SELECT ... FOR SHARE` 一样的加锁读路径。所以原文说的「每次读都需要获得**表级**共享锁」不准确：**加的是行/区间级别的共享锁**，表上只是 IS 意向锁（见 12.11 第 9 条）。
+
+### 12.11 原文观点对照与勘误速查
+
+> 美团这篇写于 2014 年、面向入门，大方向正确；以下 10 处是**对照本仓库源码后建议修正/补充**的细节（前文与本章均已展开）：
+
+| # | 原文（2014）的说法 | 更准确的理解（源码视角） | 详见 |
+| --- | --- | --- | --- |
+| 1 | 未提交读「任何操作都不会加锁」 | 写操作、加锁读照样加锁；RU 只是普通 SELECT 不用 ReadView 判可见性、直接读最新版本 | [1.3](#13-mysql-innodb-与-ansi-对照表)、[1.4](#14-源码落点隔离级别与读写分支)（`row0sel.cc:5332-5335`） |
+| 2 | RC「数据的读取都是不加锁的」 | 只对**快照读**成立；加锁读 `FOR UPDATE/SHARE` 与写操作照常加锁 | [1.2](#12-写操作加锁读与快照读) |
+| 3 | RC 无索引 UPDATE 会 `unlock_row` 放掉不匹配记录的锁，「这种情况同样适用于默认的 RR」 | `unlock_row()` → `try_unlock()` 的提前放锁**只在 RC 及以下**生效（`trx->releases_non_matching_rows()`）；RR 下不匹配记录的锁留到事务结束，所以无索引 UPDATE 会把扫过的行全锁住 | [3.4](#34-缩小加锁范围的三种优化)、[8.3](#83-rc-下提前放锁try_unlock-与-lock_rec_unlock)、`ha_innodb.cc:10279-10323` |
+| 4 | RR 的「读」靠「读到就加锁」实现可重复读、行锁锁不住 insert | 快照读的可重复读靠 **MVCC（ReadView + Undo 版本链）**，根本不用锁；当前读（UPDATE / 加锁读）才靠 Next-Key 锁挡 insert | [12.5](#125-repeatable-read-的读三个事务的快照实验)、[12.7](#127-原文的-innodb-mvcc-描述与源码对齐) |
+| 5 | InnoDB MVCC = 每行两个隐藏值「创建版本号 / 删除版本号」；UPDATE = 删旧 + 插新 | 实际是 `DB_TRX_ID`（6B）+ `DB_ROLL_PTR`（7B）指向 Undo 版本链；删除 = Delete Mark；可见性由 `ReadView::changes_visible()` 判定 | [12.7](#127-原文的-innodb-mvcc-描述与源码对齐)、[Undo 文档](/posts/mysql/innodb-undo-log/) |
+| 6 | MySQL 等「使用以乐观锁为理论基础的 MVCC」 | 措辞不严谨：MVCC 是「多版本 + 快照读」机制；InnoDB 是**写悲观加锁、读走 MVCC**；应用层 `version` 乐观锁是另一回事 | [12.6](#126-不可重复读-vs-幻读悲观锁-vs-乐观锁) |
+| 7 | `UPDATE ... WHERE teacher_id=30` 在 `(5,30]` 和 `(30,+∞)` 两侧加 gap 锁 | 直观示意；精确形态是命中记录加 Next Key Lock + 第一条不满足条件的记录加 Gap Lock（都在 `(teacher_id,id)` 索引顺序上） | [12.9](#129-写当前读与-next-key-锁原文的核心实验)、[3.3](#33-加锁规则总括) |
+| 8 | 无索引字段 UPDATE「给全表加 gap 锁」 | 等价效果：全表扫描，所有扫到的记录加 Next-Key（含 gap）+ supremum，所以所有插入都被挡 | [3.3](#33-加锁规则总括)、[2.3](#23-record-lockgap-lock-与-next-key-lock) |
+| 9 | Serializable「每次读都需要获得表级共享锁」 | 加的是**行/区间级共享锁**（普通 SELECT 被转成 `LOCK_S` 的加锁读，表上仅 IS 意向锁） | [1.4](#14-源码落点隔离级别与读写分支)（`ha_innodb.cc:19145-19149`） |
+| 10 | 「未提交读……这里就不讨论了」 | 可补一句：RU 下快照读不建 ReadView、直接读最新版本，所以脏读/不可重复读/幻读都可能出现 | [1.3](#13-mysql-innodb-与-ansi-对照表)、[1.4](#14-源码落点隔离级别与读写分支) |
+
+> **白话小结**：美团这篇 2014 年的文章，价值在于用 `class_teacher` 一张表把「隔离级别 → 快照读/当前读 → MVCC → Next-Key 锁」的直觉建立起来，尤其是 RC 与 RR 的两个对比实验（同一行被人插进来 vs 被挡住）非常直观。读它时只需记牢三处「年代久远的简化」：**InnoDB 的 MVCC 不是两个版本号字段，而是 `DB_TRX_ID` + Undo 链 + ReadView**；**RR 的读靠 MVCC、写靠 Next-Key**；**`unlock_row` 提前放锁只在 RC 及以下生效**。
+
+---
+
 ## 附录 A 版本差异速查
 
 > 下表汇总「原文（基于 MySQL 8.0）」与「本仓库（26.10.0 Innovation trunk）」中能直接由当前源码验证的差异；8.0 一侧的描述以原文为准。
@@ -3843,3 +4204,4 @@ flowchart TB
 15. [Deep Dive into MySQL - Implicit Locks. https://kernelmaker.github.io/MySQL-implicit-locks](https://kernelmaker.github.io/MySQL-implicit-locks)
 16. [庖丁解InnoDB之Undo LOG. https://catkang.github.io/2021/10/30/mysql-undo.html](https://catkang.github.io/2021/10/30/mysql-undo.html)
 17. 整理骨架原文：[庖丁解InnoDB之Lock. https://catkang.github.io/2025/09/30/mysql-lock.html](https://catkang.github.io/2025/09/30/mysql-lock.html)
+18. 美团技术团队：《Innodb中的事务隔离级别和锁的关系》（ameng，2014-08-20）. https://tech.meituan.com/2014/08/20/innodb-lock.html
