@@ -41,6 +41,7 @@ JVM_SRC = "JVM/jdk-master/doc"
 SPRING_BOOT_SRC = "Spring/spring-boot-main/docs"
 SPRING_KAFKA_SRC = "Spring/spring-kafka/docs"
 FLINK_CDC_SRC = "Flink-CDC/flink-cdc/notes"
+DEBEZIUM_SRC = "Debezium/GITHUB_DBZ/debezium/notes"
 REDIS_SRC = "Redis/redis-3.0-annotated/docs"
 OLR_SRC = "OpenLogReplicator/OpenLogReplicator/docs"
 MBC_SRC = "OpenLogReplicator/mysql-binlog-connector-java/docs"
@@ -120,6 +121,14 @@ MANIFEST = [
          category="Flink CDC", tags=["Flink CDC", "PostgreSQL", "CDC", "源码"], series="Flink CDC 连接器源码解析"),
     dict(src=f"{FLINK_CDC_SRC}/flink-cdc-oracle-cdc.md", section="flink-cdc", slug="flink-cdc-oracle",
          category="Flink CDC", tags=["Flink CDC", "Oracle", "CDC", "源码"], series="Flink CDC 连接器源码解析"),
+    dict(src=f"{FLINK_CDC_SRC}/flink-cdc-db2-cdc.md", section="flink-cdc", slug="flink-cdc-db2",
+         category="Flink CDC", tags=["Flink CDC", "DB2", "CDC", "源码"], series="Flink CDC 连接器源码解析"),
+    dict(src=f"{FLINK_CDC_SRC}/flink-cdc-sqlserver-cdc.md", section="flink-cdc", slug="flink-cdc-sqlserver",
+         category="Flink CDC", tags=["Flink CDC", "SQL Server", "CDC", "源码"], series="Flink CDC 连接器源码解析"),
+
+    # ---------------- Debezium ----------------
+    dict(src=f"{DEBEZIUM_SRC}/debezium-oracle-logminer-transaction-buffer.md", section="debezium", slug="debezium-oracle-logminer-transaction-buffer",
+         category="Debezium", tags=["Debezium", "Oracle", "LogMiner", "CDC", "源码"], series="Debezium 源码解析"),
 
     # ---------------- Redis ----------------
     dict(src=f"{REDIS_SRC}/redis-interview-complete.md", section="redis", slug="redis-interview-complete",

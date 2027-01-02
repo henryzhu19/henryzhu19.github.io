@@ -2,7 +2,7 @@
 
 个人技术博客：[https://henryzhu19.github.io/](https://henryzhu19.github.io/)
 
-基于 **Hugo (extended) + PaperMod** 主题，GitHub Actions 构建并部署到 GitHub Pages。内容是从本地各源码工作区整理的源码学习笔记（MySQL / InnoDB、Kafka、Netty、JVM、Spring、Redis、Flink CDC、SeaTunnel、CDC、BookKeeper、ZooKeeper、算法），共 40 篇，约 340 张 Mermaid 图。
+基于 **Hugo (extended) + PaperMod** 主题，GitHub Actions 构建并部署到 GitHub Pages。内容是从本地各源码工作区整理的源码学习笔记（MySQL / InnoDB、Kafka、Netty、JVM、Spring、Redis、Flink CDC、SeaTunnel、Debezium、CDC、BookKeeper、ZooKeeper、算法），共 44 篇，约 360 张 Mermaid 图。
 
 ## 目录结构
 
